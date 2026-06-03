@@ -1,0 +1,19 @@
+<!-- 連結 PWA 設定檔 -->
+<link rel="manifest" href="manifest.json">
+
+<!-- iOS 專用優化設定 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="WeDaily">
+<link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3126/3126505.png">
+
+<!-- 註冊 Service Worker 腳本 (確保符合安裝資格) -->
+<script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('./sw.js')
+        .then(reg => console.log('Service Worker 註冊成功！', reg.scope))
+        .catch(err => console.log('Service Worker 註冊失敗：', err));
+    });
+  }
+</script>

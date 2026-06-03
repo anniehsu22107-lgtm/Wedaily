@@ -1,0 +1,17 @@
+{
+  "short_name": "WeDaily",
+  "name": "WeDaily 微日 - 情緒足跡與回憶扭蛋",
+  "description": "空間、時間與心靈的溫柔連結",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/3126/3126505.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "./index.html",
+  "background_color": "#f5f8f6",
+  "theme_color": "#059669",
+  "display": "standalone",
+  "orientation": "portrait"
