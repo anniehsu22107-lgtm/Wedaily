@@ -1,19 +1,304 @@
-<!-- 連結 PWA 設定檔 -->
-<link rel="manifest" href="manifest.json">
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>WeDaily 微日</title>
+    
+    <!-- PWA 支援 -->
+    <link rel="manifest" href="./manifest.json">
+    <meta name="theme-color" content="#059669">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    
+    <!-- 引入 Tailwind CSS 與 圖標庫 -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    
+    <!-- 引入 Leaflet 地圖套件 -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
-<!-- iOS 專用優化設定 -->
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="WeDaily">
-<link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/3126/3126505.png">
+    <style>
+        /* 針對手機全螢幕優化，避免捲動條衝突 */
+        body {
+            -webkit-tap-highlight-color: transparent;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+        .capsule-spin {
+            animation: shake 0.5s ease-in-out infinite;
+        }
+        @keyframes shake {
+            0% { transform: translate(0, 0) rotate(0deg); }
+            20% { transform: translate(-2px, 2px) rotate(-5deg); }
+            40% { transform: translate(2px, -2px) rotate(5deg); }
+            60% { transform: translate(-2px, -2px) rotate(-5deg); }
+            80% { transform: translate(2px, 2px) rotate(5deg); }
+            100% { transform: translate(0, 0) rotate(0deg); }
+        }
+    </style>
+</head>
+<body class="bg-stone-50 text-stone-800 min-h-screen flex flex-col pb-20">
 
-<!-- 註冊 Service Worker 腳本 (確保符合安裝資格) -->
-<script>
-  if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-      navigator.serviceWorker.register('./sw.js')
-        .then(reg => console.log('Service Worker 註冊成功！', reg.scope))
-        .catch(err => console.log('Service Worker 註冊失敗：', err));
-    });
-  }
-</script>
+    <!-- 頂部導覽列 -->
+    <header class="bg-white border-b border-stone-200 sticky top-0 z-50 px-4 py-3 flex justify-between items-center pt-8">
+        <div class="flex items-center space-x-2">
+            <span class="text-emerald-600"><i data-lucide="sparkles" class="w-6 h-6"></i></span>
+            <h1 class="text-xl font-bold tracking-wider text-stone-900">WeDaily 微日</h1>
+        </div>
+        <button onclick="toggleHistory()" class="p-2 text-stone-500 hover:text-emerald-600 relative">
+            <i data-lucide="history" class="w-6 h-6"></i>
+        </button>
+    </header>
+
+    <!-- 主內容區 -->
+    <main class="flex-1 max-w-md w-full mx-auto px-4 py-6 space-y-8">
+        
+        <!-- 核心功能一：情緒扭蛋機 -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-stone-100 text-center space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-100 pb-2">
+                <h3 class="font-medium text-stone-700 flex items-center gap-2">
+                    <i data-lucide="container" class="w-4 h-4 text-emerald-500"></i>情緒扭蛋機
+                </h3>
+                <span class="text-xs text-stone-400">抽取今日心靈處方</span>
+            </div>
+            
+            <div id="gacha-machine" class="py-6 flex flex-col items-center justify-center relative">
+                <div id="capsule-icon" class="text-6xl text-emerald-500 mb-4 transition-transform duration-300">🔮</div>
+                <p id="gacha-text" class="text-stone-500 text-sm max-w-xs px-4">轉動扭蛋，抽取一顆專屬的「情緒膠囊」，看看此時此刻宇宙想對你說的話。</p>
+            </div>
+
+            <button onclick="drawCapsule()" id="gacha-btn" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 rounded-xl transition shadow-sm flex items-center justify-center gap-2">
+                <i data-lucide="dices" class="w-5 h-5"></i> 轉動扭蛋
+            </button>
+        </section>
+
+        <!-- 核心功能二：倒轉對話 (反向自我對話) -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-stone-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-100 pb-2">
+                <h3 class="font-medium text-stone-700 flex items-center gap-2">
+                    <i data-lucide="repeat" class="w-4 h-4 text-emerald-500"></i>倒轉對話
+                </h3>
+                <span class="text-xs text-stone-400">換個視角，溫柔擁抱自己</span>
+            </div>
+            
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs text-stone-400 mb-1">你腦海中的負面碎碎念：</label>
+                    <input type="text" id="negative-input" placeholder="例如：我今天把事情搞砸了，好心煩..." class="w-full border border-stone-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:border-emerald-500">
+                </div>
+                <button onclick="reverseDialogue()" class="w-full bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium py-2 rounded-xl transition">
+                    啟動時空倒轉
+                </button>
+                
+                <!-- 對話倒轉結果展示 -->
+                <div id="reverse-result" class="hidden bg-stone-50 border border-stone-100 rounded-xl p-4.5 space-y-2.5">
+                    <div class="text-xs text-stone-400 flex items-center gap-1">🕒 倒轉後的溫柔回應：</div>
+                    <p id="reverse-text" class="text-sm text-stone-700 italic font-medium pl-2 border-l-2 border-emerald-500"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 核心功能三：日常足跡（日記與地圖標記） -->
+        <section class="bg-white rounded-2xl p-5 shadow-sm border border-stone-100 space-y-4">
+            <div class="flex items-center justify-between border-b border-stone-100 pb-2">
+                <h3 class="font-medium text-stone-700 flex items-center gap-2">
+                    <i data-lucide="pen-tool" class="w-4 h-4 text-emerald-500"></i>記錄此時此刻
+                </h3>
+                <span class="text-xs text-stone-400">留下你的空間與心情足跡</span>
+            </div>
+
+            <div class="space-y-3">
+                <textarea id="diary-content" rows="3" placeholder="今天發生了什麼事？寫下你想留存的碎屑..." class="w-full border border-stone-200 rounded-xl px-3 py-2 text-sm focus:outline-none focus:border-emerald-500 resize-none"></textarea>
+                
+                <!-- 簡易心情選擇 -->
+                <div class="flex justify-between px-2">
+                    <button onclick="setMood('😊')" class="mood-btn text-xl p-2 rounded-lg bg-stone-50 filter grayscale contrast-75 transition" id="mood-😊">😊</button>
+                    <button onclick="setMood('🌿')" class="mood-btn text-xl p-2 rounded-lg bg-stone-50 filter grayscale contrast-75 transition" id="mood-🌿">🌿</button>
+                    <button onclick="setMood('🌊')" class="mood-btn text-xl p-2 rounded-lg bg-stone-50 filter grayscale contrast-75 transition" id="mood-🌊">🌊</button>
+                    <button onclick="setMood('☁️')" class="mood-btn text-xl p-2 rounded-lg bg-stone-50 filter grayscale contrast-75 transition" id="mood-☁️">☁️</button>
+                    <button onclick="setMood('🌙')" class="mood-btn text-xl p-2 rounded-lg bg-stone-50 filter grayscale contrast-75 transition" id="mood-🌙">🌙</button>
+                </div>
+
+                <!-- 微型地圖 -->
+                <div class="space-y-1">
+                    <label class="block text-xs text-stone-400">目前地理位置標記：</label>
+                    <div id="map" class="w-full h-36 rounded-xl border border-stone-200 bg-stone-100 z-10"></div>
+                </div>
+
+                <button onclick="saveRecord()" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-medium py-3 rounded-xl transition shadow-sm flex items-center justify-center gap-2 text-sm">
+                    <i data-lucide="save" class="w-4 h-4"></i> 封存進時空足跡
+                </button>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 歷史紀錄抽屜 (隱藏面版) -->
+    <div id="history-drawer" class="fixed inset-y-0 right-0 w-full max-w-sm bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-4 border-b border-stone-200 flex justify-between items-center pt-8">
+            <h3 class="font-bold text-lg text-stone-800 flex items-center gap-2"><i data-lucide="archive" class="w-5 h-5 text-emerald-600"></i>已封存的微日</h3>
+            <button onclick="toggleHistory()" class="p-2 text-stone-400 hover:text-stone-600"><i data-lucide="x" class="w-6 h-6"></i></button>
+        </div>
+        <div id="history-list" class="flex-1 overflow-y-auto p-4 space-y-3">
+            <!-- 歷史紀錄動態插入處 -->
+            <p class="text-stone-400 text-sm text-center py-8">目前還沒有封存任何足跡喔 🌿</p>
+        </div>
+    </div>
+
+    <!-- PWA 註冊腳本與邏輯驅動 -->
+    <script>
+        // 初始化 Lucide 圖標
+        lucide.createIcons();
+
+        // PWA Service Worker 註冊
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js').catch(err => console.log('SW 註冊失敗:', err));
+            });
+        }
+
+        // 全域變數狀態
+        let currentMood = '🌿';
+        let userLocation = [25.0330, 121.5654]; // 預設台北
+        let map, marker;
+        let records = JSON.parse(localStorage.getItem('wedaily_records') || '[]');
+
+        // 初始化地圖定位
+        function initMap() {
+            map = L.map('map', { zoomControl: false }).setView(userLocation, 13);
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap'
+            }).addTo(map);
+            marker = L.marker(userLocation).addTo(map);
+
+            // 嘗試獲取使用者真實手機 GPS
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(position => {
+                    userLocation = [position.coords.latitude, position.coords.longitude];
+                    map.setView(userLocation, 15);
+                    marker.setLatLng(userLocation);
+                }, () => console.log("無法獲取精確定位，使用預設座標"));
+            }
+        }
+        
+        // 確保網頁載入後初始化地圖
+        document.addEventListener("DOMContentLoaded", () => {
+            initMap();
+            updateHistoryUI();
+            setMood('🌿'); // 預設選擇
+        });
+
+        // 心情選擇器切換
+        function setMood(mood) {
+            currentMood = mood;
+            document.querySelectorAll('.mood-btn').forEach(btn => {
+                btn.classList.add('grayscale', 'contrast-75');
+                btn.classList.remove('bg-emerald-50', 'border', 'border-emerald-200');
+            });
+            const activeBtn = document.getElementById(`mood-${mood}`);
+            if (activeBtn) {
+                activeBtn.classList.remove('grayscale', 'contrast-75');
+                activeBtn.classList.add('bg-emerald-50', 'border', 'border-emerald-200');
+            }
+        }
+
+        // 扭蛋機功能庫
+        const capsuleQuotes = [
+            "允許自己今天只是一朵雲，靜靜飄過就好。",
+            "你不需要時時刻刻都做到完美，這世界愛的是真實的你。",
+            "今天的潮退，是為了明日更溫柔的浪潮。休息一下吧。",
+            "此時此刻的混亂，只是時間在為下一場綻放重新洗牌。",
+            "深呼吸，過去的一秒已經過去，現在的你是全新的。"
+        ];
+
+        function drawCapsule() {
+            const btn = document.getElementById('gacha-btn');
+            const icon = document.getElementById('capsule-icon');
+            const text = document.getElementById('gacha-text');
+            
+            btn.disabled = true;
+            icon.classList.add('capsule-spin');
+            text.innerText = "膠囊正在時空中滾動...";
+
+            setTimeout(() => {
+                icon.classList.remove('capsule-spin');
+                const randomQuote = capsuleQuotes[Math.floor(Math.random() * capsuleQuotes.length)];
+                text.innerHTML = `<span class="text-stone-800 font-medium text-base">💊 今日情緒膠囊：</span><br><span class="text-emerald-700 block mt-1 font-medium">${randomQuote}</span>`;
+                btn.disabled = false;
+            }, 1000);
+        }
+
+        // 倒轉對話反向思考邏輯
+        function reverseDialogue() {
+            const input = document.getElementById('negative-input').value.trim();
+            const resultDiv = document.getElementById('reverse-result');
+            const resultText = document.getElementById('reverse-text');
+
+            if (!input) {
+                alert("請先輸入你腦海中的碎碎念喔！");
+                return;
+            }
+
+            // 溫柔轉換視角的生成機制
+            let reply = `「親愛的，聽到了你的『${input}』。但如果站在未來的時空看現在，其實你已經很努力地承載了這一切。這不是失敗，這只是你生命中一段正在呼吸、整理的過程。沒事的，慢慢來。」`;
+            
+            resultText.innerText = reply;
+            resultDiv.classList.remove('hidden');
+        }
+
+        // 儲存日記紀錄至 LocalStorage
+        function saveRecord() {
+            const content = document.getElementById('diary-content').value.trim();
+            if (!content) {
+                alert("請寫下一點點日記內容再封存吧！");
+                return;
+            }
+
+            const newRecord = {
+                id: Date.now(),
+                date: new Date().toLocaleString('zh-TW', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+                mood: currentMood,
+                content: content,
+                latlng: userLocation
+            };
+
+            records.unshift(newRecord);
+            localStorage.setItem('wedaily_records', JSON.stringify(records));
+            
+            // 重設輸入框
+            document.getElementById('diary-content').value = '';
+            alert('✨ 成功將今日足跡封存進情緒時空艙！');
+            updateHistoryUI();
+        }
+
+        // 控制歷史紀錄側欄開關
+        function toggleHistory() {
+            const drawer = document.getElementById('history-drawer');
+            drawer.classList.toggle('translate-x-full');
+        }
+
+        // 更新歷史紀錄 UI
+        function updateHistoryUI() {
+            const listContainer = document.getElementById('history-list');
+            if (records.length === 0) {
+                listContainer.innerHTML = '<p class="text-stone-400 text-sm text-center py-8">目前還沒有封存任何足跡喔 🌿</p>';
+                return;
+            }
+
+            listContainer.innerHTML = records.map(r => `
+                <div class="bg-stone-50 border border-stone-200 rounded-xl p-3.5 space-y-2 shadow-xs">
+                    <div class="flex justify-between items-center text-xs text-stone-400">
+                        <span>${r.date}</span>
+                        <span class="text-lg bg-white px-1.5 py-0.5 rounded-md border border-stone-100">${r.mood}</span>
+                    </div>
+                    <p class="text-sm text-stone-700 whitespace-pre-wrap">${r.content}</p>
+                    <div class="text-[10px] text-emerald-600 font-mono flex items-center gap-0.5">
+                        📍 定位：[${r.latlng[0].toFixed(4)}, ${r.latlng[1].toFixed(4)}]
+                    </div>
+                </div>
+            `).join('');
+        }
+    </script>
+</body>
+</html>
